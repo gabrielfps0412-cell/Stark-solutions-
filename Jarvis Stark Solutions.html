@@ -1,0 +1,142 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Jarvis Stark Solutions</title>
+<meta name="claude:search" content="Assistente de bolso em português no estilo Jarvis. Diz a hora e a data, abre atalhos e pesquisas e fala em voz alta. Visual escuro com reator azul animado.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;700&display=swap">
+<style>
+/* coluna única: marca, reator, conversa, comando */
+:root{color-scheme:dark;--bg:#05080f;--painel:#0b1424;--texto:#e6f7ff;--ciano:#35d0ff;--ouro:#f5c542;--rubi:#a3121a}
+html,body{height:100%}
+body{background:var(--bg);color:var(--texto);font:16px "Chakra Petch",system-ui,sans-serif}
+main{height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;max-width:480px;margin:auto;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{margin:0;text-align:center;color:var(--ouro);font-size:22px;letter-spacing:.18em}
+#reator{align-self:center;width:150px;height:150px;flex:none;fill:none;stroke:var(--ciano);stroke-width:3}
+#reator g{transform-origin:50px 50px;animation:gira 9s linear infinite}
+#reator g.b{animation-direction:reverse;animation-duration:6s}
+.falando #reator g{animation-duration:1.4s}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#reator g{animation:none}}
+#log{flex:1;min-height:120px;overflow-y:auto;background:var(--painel);border:1px solid var(--ciano);padding:10px;overflow-wrap:anywhere}
+#log p{margin:0 0 8px}
+#log .eu{color:var(--ouro);text-align:right}
+a{color:var(--ciano);font-weight:700}
+.atalhos{display:flex;flex-wrap:wrap;gap:8px}
+button,input{font:inherit;padding:11px;border:1px solid var(--ciano);background:var(--painel);color:var(--texto)}
+.atalhos button{flex:1}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0}
+form button{background:var(--rubi);border-color:var(--ouro);font-weight:700}
+</style>
+<main>
+<h1>STARK SOLUTIONS</h1>
+<svg id="reator" viewBox="0 0 100 100" aria-hidden="true">
+<g><circle cx="50" cy="50" r="45" stroke-dasharray="60 34"/></g>
+<g class="b"><circle cx="50" cy="50" r="33" stroke-dasharray="40 29"/></g>
+<g><circle cx="50" cy="50" r="21" stroke-dasharray="24 20"/></g>
+<circle cx="50" cy="50" r="9" style="fill:var(--texto);stroke:none"/>
+</svg>
+<div id="log" aria-live="polite"><p>JARVIS: Sistemas online, senhor. Pergunte o que quiser.</p></div>
+<div class="atalhos">
+<button type="button">Que horas são</button><button type="button">Que dia é hoje</button>
+<button type="button">Abrir YouTube</button><button type="button">Abrir WhatsApp</button>
+</div>
+<form id="f"><input id="c" autocomplete="off" aria-label="Comando" placeholder="Digite ou dite um comando"><button>Enviar</button></form>
+<button type="button" id="mic" hidden>🎙 Falar com o Jarvis</button>
+</main>
+<script>
+const log=document.getElementById("log"),campo=document.getElementById("c");
+const sites={youtube:"https://www.youtube.com",whatsapp:"https://web.whatsapp.com",google:"https://www.google.com",gmail:"https://mail.google.com"};
+
+function escrever(texto,classe,url){
+  const p=document.createElement("p");
+  p.textContent=texto+" ";
+  if(classe)p.className=classe;
+  if(url){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.textContent="Toque para abrir";p.append(a);}
+  log.append(p);log.scrollTop=log.scrollHeight;
+}
+function falar(texto){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(texto);
+  u.lang="pt-BR";u.pitch=.6;u.rate=1;
+  const pt=speechSynthesis.getVoices().filter(v=>v.lang.replace("_","-").startsWith("pt"));
+  const homem=pt.find(v=>/antonio|ant[oô]nio|daniel|felipe|male(?!.*female)|ptd/i.test(v.name));
+  const voz=homem||pt.find(v=>/BR/.test(v.lang))||pt[0];
+  if(voz)u.voice=voz;
+  u.onstart=()=>document.body.classList.add("falando");
+  u.onend=u.onerror=()=>document.body.classList.remove("falando");
+  speechSynthesis.speak(u);
+}
+let ia=null,ocupado=false,historico=[];
+try{historico=JSON.parse(localStorage.getItem("jarvis"))||[];}catch(e){}
+historico.forEach(m=>escrever((m.role==="user"?"":"JARVIS: ")+m.content,m.role==="user"?"eu":""));
+const pronta=window.claude?claude.use("sample").then(s=>ia=s).catch(()=>{}):Promise.resolve();
+function guardar(p,r){
+  historico.push({role:"user",content:p},{role:"assistant",content:r});
+  historico=historico.slice(-20);
+  try{localStorage.setItem("jarvis",JSON.stringify(historico));}catch(e){}
+}
+async function pensar(pergunta){
+  ocupado=true;
+  escrever("JARVIS: pensando...");
+  const linha=log.lastElementChild;
+  document.body.classList.add("falando");
+  let r;
+  try{
+    await pronta;
+    if(!ia)throw 0;
+    const regras="Você é Jarvis, assistente da Stark Solutions. Responda em português do Brasil, chame o usuário de senhor, com elegância e leve ironia. Respostas curtas, em texto simples, sem markdown, pois serão lidas em voz alta. Você não controla o celular e não acessa a internet. Agora: "+new Date().toLocaleString("pt-BR")+".";
+    const msgs=[...historico,{role:"user",content:pergunta}].map(m=>({...m}));
+    msgs[0].content=regras+"\n\n"+msgs[0].content;
+    r=(await ia(msgs,{cache:false})).text;
+    guardar(pergunta,r);
+  }catch(e){
+    r=e&&e.code==="rate_limited"?"Atingimos o limite de uso, senhor. Tente mais tarde.":"Não consegui acessar minha inteligência, senhor. Abra esta página conectado à sua conta e autorize o acesso.";
+  }
+  document.body.classList.remove("falando");
+  linha.textContent="JARVIS: "+r;log.scrollTop=log.scrollHeight;
+  ocupado=false;falar(r);
+}
+function executar(entrada){
+  if(ocupado)return false;
+  if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+  const t=entrada.toLowerCase(),agora=new Date();
+  let r,url,m;
+  if(t.includes("que horas"))r="São "+agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+", senhor.";
+  else if(t.includes("que dia"))r="Hoje é "+agora.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"})+", senhor.";
+  else if((m=t.match(/^(?:jarvis,?\s+)?pesquis\S*\s+(.+)/))){r="Pesquisa pronta, senhor.";url="https://www.google.com/search?q="+encodeURIComponent(m[1]);}
+  else{
+    const nome=/\b(abr[aei]r?)\b/.test(t)&&Object.keys(sites).find(n=>t.includes(n));
+    if(nome){r="Às ordens, senhor.";url=sites[nome];}
+    else{escrever(entrada,"eu");pensar(entrada);return true;}
+  }
+  escrever(entrada,"eu");escrever("JARVIS: "+r,"",url);falar(r);guardar(entrada,r);
+  return true;
+}
+document.querySelectorAll(".atalhos button").forEach(b=>b.onclick=()=>executar(b.textContent));
+document.getElementById("f").onsubmit=e=>{e.preventDefault();const v=campo.value.trim();if(v&&executar(v))campo.value="";};
+if(window.speechSynthesis)speechSynthesis.getVoices();
+
+const mic=document.getElementById("mic");
+if(window.claude)claude.use("dictation").then(d=>{
+  if(!d)return;
+  let ouvindo=false,dito="";
+  mic.hidden=false;
+  d.onPartial(({text})=>campo.value=(dito+" "+text).trim());
+  d.onFinal(({text})=>{dito=(dito+" "+text).trim();campo.value=dito;});
+  d.onState(({state})=>{
+    const antes=ouvindo;
+    ouvindo=state==="listening";
+    mic.textContent=ouvindo?"■ Parar e enviar":"🎙 Falar com o Jarvis";
+    if(antes&&state==="idle"&&campo.value.trim()&&executar(campo.value.trim()))campo.value="";
+  });
+  mic.onclick=()=>{
+    if(ouvindo){d.stop();return;}
+    if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(""));}
+    dito="";campo.value="";
+    d.start().catch(()=>escrever("JARVIS: Não consegui usar o microfone, senhor. Use o do teclado."));
+  };
+});
+</script>
+
+</body></html>

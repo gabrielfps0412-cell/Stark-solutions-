@@ -1,0 +1,17 @@
+# Stark Solutions — pacote PWA
+
+## O que está incluído
+- Interface Stark Solutions com reator animado.
+- Instalação como PWA (ícone e modo aplicativo).
+- Comandos locais para hora, data, pesquisa e atalhos.
+- Leitura em voz alta e reconhecimento de fala quando o navegador oferece suporte.
+- Histórico local no aparelho.
+
+## Instalação no Android
+1. Publique os arquivos desta pasta em um site com HTTPS (por exemplo, GitHub Pages).
+2. Abra o endereço publicado no Chrome do Android.
+3. Toque no menu ⋮ e escolha **Instalar app** ou **Adicionar à tela inicial**.
+4. Confirme. O Jarvis aparecerá como aplicativo.
+
+## Limite importante
+O HTML original usava `window.claude` e `claude.use(...)`, APIs específicas do ambiente em que foi criado. Essas APIs não estão disponíveis automaticamente num PWA independente. Este pacote não contém uma IA generativa conectada. Para ativá-la, configure um backend HTTPS que chame um provedor de IA e mantenha a chave secreta somente no servidor. Nunca coloque a chave da API no `index.html`.

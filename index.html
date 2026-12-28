@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<meta name="description" content="Stark Solutions — assistente pessoal Jarvis.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Jarvis | Stark Solutions</title>
+<style>
+:root{color-scheme:dark;--bg:#05080f;--panel:#0b1424;--text:#e6f7ff;--cyan:#35d0ff;--gold:#f5c542;--red:#a3121a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(circle at 50% 20%,#10243b 0,#05080f 48%);color:var(--text);font:16px system-ui,sans-serif}
+main{min-height:100%;max-width:520px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+h1{text-align:center;color:var(--gold);font-size:22px;letter-spacing:.18em;margin:4px 0}
+#reactor{width:148px;height:148px;align-self:center;fill:none;stroke:var(--cyan);stroke-width:2.5;filter:drop-shadow(0 0 9px #35d0ff88)}
+#reactor g{transform-origin:50px 50px;animation:spin 9s linear infinite}#reactor .reverse{animation-direction:reverse;animation-duration:6s}
+.speaking #reactor g{animation-duration:1.4s}@keyframes spin{to{transform:rotate(360deg)}}
+#status{text-align:center;color:#8bdfff;font-size:12px;letter-spacing:.12em}
+#log{flex:1;min-height:190px;max-height:45vh;overflow:auto;background:#0b1424dd;border:1px solid #35d0ff88;border-radius:12px;padding:12px;overflow-wrap:anywhere}
+#log p{margin:0 0 10px;line-height:1.45}#log .user{color:var(--gold);text-align:right}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button,input{font:inherit;border:1px solid var(--cyan);background:var(--panel);color:var(--text);border-radius:9px;padding:12px}
+button{cursor:pointer}button:active{transform:scale(.98)}.primary{background:var(--red);border-color:var(--gold);font-weight:700}
+form{display:flex;gap:8px}input{min-width:0;flex:1}
+#mic.listening{background:#164c62;border-color:var(--gold)}
+small{color:#9bb4c4;text-align:center;line-height:1.4}
+a{color:var(--cyan)}
+</style>
+</head>
+<body>
+<main>
+<h1>STARK SOLUTIONS</h1>
+<svg id="reactor" viewBox="0 0 100 100" aria-hidden="true">
+<g><circle cx="50" cy="50" r="45" stroke-dasharray="60 34"/></g>
+<g class="reverse"><circle cx="50" cy="50" r="33" stroke-dasharray="40 29"/></g>
+<g><circle cx="50" cy="50" r="21" stroke-dasharray="24 20"/></g>
+<circle cx="50" cy="50" r="9" style="fill:var(--text);stroke:none"/>
+</svg>
+<div id="status">SISTEMAS LOCAIS ONLINE</div>
+<div id="log" aria-live="polite"><p><b>JARVIS:</b> Sistemas online, senhor. Estou pronto para receber comandos.</p></div>
+<div class="controls">
+<button type="button" data-command="Que horas são">Que horas são</button>
+<button type="button" data-command="Que dia é hoje">Que dia é hoje</button>
+<button type="button" data-command="Abrir YouTube">Abrir YouTube</button>
+<button type="button" data-command="Abrir WhatsApp">Abrir WhatsApp</button>
+</div>
+<form id="form"><input id="command" autocomplete="off" placeholder="Digite um comando..." aria-label="Comando"><button class="primary">Enviar</button></form>
+<button id="mic" type="button">🎙 Falar com o Jarvis</button>
+<small>Voz e comandos básicos funcionam no navegador compatível. A conversa com IA externa precisa de uma conexão segura configurada pelo proprietário.</small>
+</main>
+<script>
+const log=document.querySelector('#log'),field=document.querySelector('#command'),mic=document.querySelector('#mic'),statusEl=document.querySelector('#status');
+const links={youtube:'https://www.youtube.com',whatsapp:'https://www.whatsapp.com',google:'https://www.google.com',gmail:'https://mail.google.com'};
+let history=[];
+try{history=JSON.parse(localStorage.getItem('stark-history')||'[]');history.slice(-12).forEach(x=>add(x.text,x.who,false));}catch{}
+function add(text,who='jarvis',save=true){const p=document.createElement('p');p.className=who==='user'?'user':'';const b=document.createElement('b');b.textContent=who==='user'?'VOCÊ: ':'JARVIS: ';p.append(b,document.createTextNode(text));log.append(p);log.scrollTop=log.scrollHeight;if(save){history.push({text,who});history=history.slice(-30);try{localStorage.setItem('stark-history',JSON.stringify(history))}catch{}}}
+function speak(text){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=.96;u.pitch=.78;u.onstart=()=>document.body.classList.add('speaking');u.onend=()=>document.body.classList.remove('speaking');speechSynthesis.speak(u)}
+function openSite(url){window.open(url,'_blank','noopener,noreferrer')}
+function run(raw){const q=raw.trim();if(!q)return;add(q,'user');const t=q.toLowerCase();let answer='';
+if(t.includes('que horas')||t.includes('hora agora'))answer='Agora são '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+', senhor.';
+else if(t.includes('que dia')||t.includes('data de hoje'))answer='Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+', senhor.';
+else if(t.startsWith('pesquisar ')||t.startsWith('pesquisa ')){const term=q.replace(/^pesquis(ar|a)\s+/i,'');answer='Abrindo a pesquisa, senhor.';openSite('https://www.google.com/search?q='+encodeURIComponent(term));}
+else {const key=Object.keys(links).find(k=>t.includes(k)&&/\babr(ir|a|e)?\b/.test(t));if(key){answer='Às ordens, senhor. Abrindo '+key+'.';openSite(links[key]);}
+else answer='Comando recebido, senhor. Para responder perguntas gerais com inteligência artificial, falta configurar um serviço de IA seguro no servidor. Posso executar comandos locais, informar hora e data e abrir sites.';}
+add(answer);speak(answer);field.value='';}
+document.querySelectorAll('[data-command]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.command)));
+document.querySelector('#form').addEventListener('submit',e=>{e.preventDefault();run(field.value)});
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){const rec=new SpeechRecognition();rec.lang='pt-BR';rec.interimResults=false;rec.continuous=false;rec.onstart=()=>{mic.classList.add('listening');mic.textContent='■ Ouvindo...';statusEl.textContent='MICROFONE ATIVO'};rec.onresult=e=>{field.value=e.results[0][0].transcript;run(field.value)};rec.onerror=()=>add('Não consegui acessar o microfone. Confira a permissão do navegador.');rec.onend=()=>{mic.classList.remove('listening');mic.textContent='🎙 Falar com o Jarvis';statusEl.textContent='SISTEMAS LOCAIS ONLINE'};mic.addEventListener('click',()=>{try{rec.start()}catch{}});}
+else{mic.disabled=true;mic.textContent='Microfone não suportado';}
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
